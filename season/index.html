@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xibs Season Manager</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e6e5e0;--acc:#2f5d50;--bad:#b3412e;--good:#2f7a3d;--warn:#a8721a;--chip:#f0efe9}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#ecebe6;--mute:#9a998f;--line:#33322e;--acc:#7fb8a4;--bad:#e07a62;--good:#7cc58a;--warn:#d7a650;--chip:#2a2a27}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{padding:12px 14px 4px}h1{font-size:18px;margin:0}.sub{color:var(--mute);font-size:12px}
+.dl{margin:6px 14px 0;padding:6px 10px;border-radius:8px;background:var(--chip);font-size:13px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:6px 12px;font-size:13px;white-space:nowrap}
+nav button.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+main{padding:10px 14px 40px;max-width:940px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 6px}.note{color:var(--mute);font-size:12px;margin:4px 0 8px}
+select,input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);max-width:100%}
+input[type=number]{width:72px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mute);font-weight:600;font-size:11.5px}th:first-child,td:first-child{text-align:left;white-space:normal}
+.tw{overflow-x:auto}.pos{display:inline-block;min-width:28px;font-size:10.5px;color:var(--mute)}
+.bad{color:var(--bad)}.good{color:var(--good)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}.kpi{background:var(--chip);border-radius:8px;padding:8px}.kpi b{display:block;font-size:17px}.kpi span{font-size:11px;color:var(--mute)}
+.chip{display:inline-block;background:var(--chip);border-radius:10px;padding:1px 7px;font-size:11px;margin-left:4px}
+tr.sel{background:var(--chip)}tr.click{cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.tbox{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
+.res{background:var(--chip);border-radius:8px;padding:10px}.res b{font-size:16px}
+th.sh{cursor:pointer;user-select:none}th.sh.on{color:var(--acc)}
+a.pl{color:var(--ink);text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.tag{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:600}.tH{background:rgba(16,185,129,.28)}.tM{background:rgba(245,158,11,.26)}.tL{background:var(--chip)}.tN{background:rgba(244,63,94,.24)}
+.e0{background:rgba(244,63,94,.30)}.e1{background:rgba(244,63,94,.15)}.e2{}.e3{background:rgba(16,185,129,.16)}.e4{background:rgba(16,185,129,.32)}
+h3{font-size:13.5px;margin:10px 0 4px}ul.help li{margin-bottom:5px}dl.help dt{font-weight:600;margin-top:6px}dl.help dd{margin:2px 0 0 12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><div class="sub"><a href="../#season" style="color:var(--acc)">&larr; insite EPL</a></div><h1>Xibs Season Manager</h1><div class="sub" id="meta">Loading…</div></header>
+<div class="dl" id="dl"></div>
+<nav id="tabs"></nav>
+<main id="app"></main>
+<script>
+/* Xibs Season Manager v3 (5 Dec 2026). Data: bundle.json (season_pull + season_enrich.py). */
+const TABS=[["entries","My entries"],["exposure","Exposure"],["impact","Transfer impact"],["appeal","Appeal"],["player","Player"],["ratings","Ratings"],["top","Top 100"],["fixtures","Fixtures"],["help","Instructions"]];
+const LBL={xibs:"Xibs",mattxibb:"Matt"};
+let D,P={},FX={},E=[],SQ={},MY=[],cur=0,tab="entries",hz=3,FREE=1,T=[{},{},{}],S=[],PID=null;
+const pct=x=>x==null||isNaN(x)?"–":(Math.round(x*10)/10).toFixed(1)+"%";
+const n1=x=>x==null||x===""||isNaN(x)?"–":(+x).toFixed(1);
+const n2=x=>x==null||isNaN(x)?"–":(+x).toFixed(2);
+const sg=x=>(x>0?"+":"")+(+x).toFixed(1);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const posS={goalkeeper:"GK",defender:"DEF",midfielder:"MID",forward:"FWD"},PO={goalkeeper:0,defender:1,midfielder:2,forward:3};
+function load(){fetch("bundle.json").then(r=>r.json()).then(b=>{D=b;prep();initRatings();nav();render();tick();setInterval(tick,30000)}).catch(e=>{document.getElementById("app").innerHTML='<div class="card bad">Could not load data: '+e+'</div>'})}
+function counts(es){const n=es.length,o={},x={},c={};es.forEach(e=>(SQ[e.fid]||[]).forEach(s=>{const id=s[0];o[id]=(o[id]||0)+1;if(!s[2])x[id]=(x[id]||0)+1;if(s[1]==="C")c[id]=(c[id]||0)+1}));
+ const r={n};Object.keys(P).forEach(id=>{r[id]={own:n?100*(o[id]||0)/n:0,eo:n?100*((x[id]||0)+(c[id]||0))/n:0,cap:n?100*(c[id]||0)/n:0}});return r}
+function prep(){
+ D.pool.forEach(p=>P[p.id]=p);D.fixtures.forEach(f=>FX[f.match_id]=f);
+ E=D.entries.slice().sort((a,b)=>a.pos-b.pos);E.forEach(e=>SQ[e.fid]=D.squads[e.fid]||[]);
+ S=D.st.map(r=>r[1]);
+ MY=E.filter(e=>e.grp!=="win").sort((a,b)=>D.groups.indexOf(a.grp)-D.groups.indexOf(b.grp)||a.pos-b.pos);
+ MY.forEach(e=>{const g=MY.filter(x=>x.grp===e.grp);e.lab=(LBL[e.grp]||e.grp)+" #"+(g.indexOf(e)+1)});
+ D.TOP=counts(E.filter(e=>e.pos<=100));
+ Object.values(P).forEach(p=>{const f=FX[p.match_id];if(!f){p.opp="–";return}
+  const home=f.home===p.club;p.opp=home?f.away:f.home.toLowerCase();p.ha=home?"H":"A";
+  const xa=+(home?f.xg_away:f.xg_home);p.cs=100*Math.exp(-xa)});
+ document.getElementById("meta").textContent=D.name+" · "+D.entrants+" entrants · squads as of GW"+D.squad_round+" · next GW"+D.next_round+" · pulled "+D.pulled}
+function tick(){const k=Math.min(...D.fixtures.map(f=>+new Date(f.kickoff)));const ms=k-Date.now();
+ document.getElementById("dl").innerHTML=ms>0?'GW'+D.next_round+' deadline (first kick-off) in <b>'+Math.floor(ms/36e5)+'h '+Math.floor(ms%36e5/6e4)+'m</b>':'GW'+D.next_round+' deadline passed. Re-run the pull with round '+D.next_round+' to see this week\'s squads.'}
+function nav(){document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>'<button data-t="'+k+'" class="'+(k===tab?"on":"")+'">'+l+'</button>').join("");
+ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>go(b.dataset.t))}
+function go(t){tab=t;nav();render();window.scrollTo(0,0)}
+function entrySel(){return '<div class="row"><select id="esel">'+MY.map((e,i)=>'<option value="'+i+'"'+(i===cur?" selected":"")+'>'+e.lab+' · rank '+e.rank+' · '+e.score+' pts</option>').join("")+'</select></div>'}
+function bindSel(){const s=document.getElementById("esel");if(s)s.onchange=()=>{cur=+s.value;T=[{},{},{}];render()}}
+function me(){return MY[cur]}
+function pack(e){return E.filter(x=>x.pos<e.pos&&x.pos>=e.pos-D.window)}
+function squad(e){return SQ[e.fid].map(s=>Object.assign({},P[s[0]]||{id:s[0],name:"?"+s[0],club:"",price:0},{cap:s[1],bench:s[2]}))}
+function places(score,x){if(x===0)return 0;let n=0;if(x>0){for(const v of S)if(v>score&&v<=score+x)n++;return n}for(const v of S)if(v<=score&&v>score+x)n++;return -n}
+function pname(p,extra){return '<span class="pos">'+(posS[p.pos]||"")+'</span><a class="pl" data-pid="'+p.id+'">'+esc(p.name)+'</a> <span class="mute">'+p.club+'</span>'+(extra||"")}
+function prow(p,extra){return '<td>'+pname(p,extra)+'</td>'}
+function fixTxt(p){return !p.opp||p.opp==="–"?'<span class="mute">no game</span>':p.opp+' ('+p.ha+')'}
+function gapc(x){return '<td class="'+(x>0?"bad":"good")+'">'+(x>0?"+":"")+x.toFixed(1)+'</td>'}
+function keep(){const y=window.scrollY;render();window.scrollTo(0,y)}
+
+/* ---------- sortable tables: click a header to sort, click again to flip ---------- */
+const SORT={};
+function stab(id,cols,rows,o){o=o||{};const s=SORT[id]||(SORT[id]=Object.assign({c:0,d:-1},o.def||{}));const v=cols[s.c].v;
+ rows=rows.slice().sort((a,b)=>{const x=v(a),y=v(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return(typeof x==="string"?x.localeCompare(y):x-y)*s.d});
+ const all=rows.length;if(o.lim)rows=rows.slice(0,o.lim);
+ return '<div class="tw"><table><tr>'+cols.map((c,i)=>'<th class="sh'+(i===s.c?" on":"")+'" data-sid="'+id+'" data-c="'+i+'"'+(c.t?' title="'+esc(c.t)+'"':'')+'>'+c.h+(i===s.c?(s.d<0?" ▼":" ▲"):"")+'</th>').join("")+'</tr>'+
+ (rows.length?rows.map(r=>'<tr'+(o.tr?o.tr(r):"")+'>'+cols.map((c,i)=>'<td'+(c.cls?' class="'+c.cls(r)+'"':'')+'>'+(c.f?c.f(r):i===0?pname(r):n1(c.v(r)))+'</td>').join("")+'</tr>').join(""):'<tr><td colspan="'+cols.length+'" class="mute">'+(o.empty||"None.")+'</td></tr>')+'</table></div>'+(o.lim&&all>o.lim?'<p class="note">Top '+o.lim+' of '+all+' shown (by the sorted column).</p>':'')}
+function bindSort(){document.querySelectorAll("th.sh").forEach(t=>t.onclick=()=>{const s=SORT[t.dataset.sid],c=+t.dataset.c;if(s.c===c)s.d=-s.d;else{s.c=c;s.d=c===0?1:-1}keep()})}
+function bindPl(){document.querySelectorAll("a.pl").forEach(a=>a.onclick=ev=>{ev.preventDefault();PID=+a.dataset.pid;go("player")})}
+
+/* ---------- ratings: one set only (custom). Edits save on this device at once; Save writes to the page store and the repo ---------- */
+const att=p=>p.pos==="midfielder"||p.pos==="forward";
+let DB=null,SAVED=null,SVMSG="",RAT={custom:null,calib:null},FXI={},RV=0;
+const LSK="xibs_custom_ratings";
+const mult=(r,t)=>{const f=r-Math.floor(r),i=Math.min(Math.floor(r)-1,3);return f===0?t[Math.min(Math.floor(r)-1,4)]:t[i]+(t[i+1]-t[i])*f};
+function lamFor(c,o,home){const T=RAT.custom,a=T[c],d=T[o];if(!a||!d)return null;const r=D.ratings;return home?r.league_home*mult(a.aH,r.att_scale)*mult(d.dA,r.def_scale):r.league_away*mult(a.aA,r.att_scale)*mult(d.dH,r.def_scale)}
+function tk(club,gw){const f=FXI[gw]&&FXI[gw][club];if(!f)return null;const lf=lamFor(club,f.opp,f.home),la=lamFor(f.opp,club,!f.home);return{opp:f.home?f.opp:f.opp.toLowerCase(),h:f.home,lf,la,cs:100*Math.exp(-la)}}
+const cp=o=>JSON.parse(JSON.stringify(o));
+function clean(R){const o={};Object.keys(D.ratings.calib).forEach(c=>{const x=R&&R[c];o[c]=x&&x.aH?{aH:+x.aH,aA:+x.aA,dH:+x.dH,dA:+x.dA}:cp(D.ratings.calib[c])});return o}
+function initRatings(){const r=D.ratings;RAT.calib=r.calib;
+ const cand=[];if(r.custom&&r.custom.R)cand.push({R:r.custom.R,t:r.custom.t||0,src:"repo"});
+ try{const l=JSON.parse(localStorage.getItem(LSK));if(l){if(l.R)cand.push({R:l.R,t:l.t||0,src:"this device"});else if(l.ARS)cand.push({R:l,t:l._t||0,src:"this device"})}}catch(_){}
+ const best=cand.sort((a,b)=>b.t-a.t)[0];RAT.custom=clean(best?best.R:r.calib);SVMSG=best?"Loaded from "+best.src+(best.t?" ("+new Date(best.t).toISOString().slice(0,16).replace("T"," ")+" UTC)":""):"No saved set yet: starting from Calibrated.";
+ D.fx8.forEach(([g,h,a])=>{(FXI[g]=FXI[g]||{})[h]={opp:a,home:true};FXI[g][a]={opp:h,home:false}});
+ if(window.claude&&claude.use)claude.use("db").then(db=>{if(!db)return;DB=db;return db.doc("ratings/custom").get().then(d=>{if(!d.exists)return;const v=d.data();SAVED=v.savedAt;if(v.R&&(v.t||0)>((best&&best.t)||0)){RAT.custom=clean(v.R);SVMSG="Loaded from the page store";invalidate();render()}})}).catch(()=>{})}
+function saveLocal(){try{localStorage.setItem(LSK,JSON.stringify({R:RAT.custom,t:Date.now()}));return true}catch(_){return false}}
+function ghToken(){try{return JSON.parse(localStorage.getItem("insite-epl.gh"))}catch(_){return null}}
+async function saveRepo(doc){const tk=ghToken();if(!tk)return"repo: no token on this device (add it on insite EPL > Settings)";
+ const url="https://api.github.com/repos/ryanxib/epl.dfs/contents/data/ratings/custom.json",h={Authorization:"Bearer "+tk,Accept:"application/vnd.github+json"};
+ let sha;const g=await fetch(url+"?ref=main",{headers:h,cache:"no-store"});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)return"repo: GitHub error "+g.status;
+ const body={message:"Season Manager: custom ratings saved "+doc.savedAt,content:btoa(unescape(encodeURIComponent(JSON.stringify(doc,null,1)))),branch:"main"};if(sha)body.sha=sha;
+ const p=await fetch(url,{method:"PUT",headers:h,body:JSON.stringify(body)});return p.ok?"repo: saved (the site rebuilds in a few minutes)":"repo: GitHub error "+p.status}
+async function saveAll(btn){btn.disabled=true;btn.textContent="Saving…";const t=Date.now(),doc={R:clean(RAT.custom),t,savedAt:new Date(t).toISOString(),basis:"edited in Xibs Season Manager"},out=[];
+ out.push(saveLocal()?"this device: saved":"this device: blocked by the browser");
+ if(DB){try{await DB.doc("ratings/custom").set(doc);SAVED=doc.savedAt;out.push("page store: saved")}catch(e){out.push("page store: failed ("+(e&&e.code||e)+")")}}
+ try{out.push(await saveRepo(doc))}catch(e){out.push("repo: failed ("+e.message+")")}
+ SVMSG=out.join(" · ");keep()}
+function invalidate(){RV++;Object.keys(EB).forEach(k=>delete EB[k]);AC={};ES={};HI=null}
+function tone(v,a){if(v==null)return"";const[m,h]=a?[1.07,1.41]:[24.4,34.3];return v>=h?"rgba(16,185,129,.28)":v>=m?"rgba(245,158,11,.26)":"rgba(244,63,94,.22)"}
+function runVal(p,n){let s=0,c=0;for(let g=D.next_round;g<D.next_round+n;g++){const x=tk(p.club,g);if(x){s+=att(p)?x.lf:x.cs;c++}}return c?s/c:null}
+function runTxt(v,a){return v==null?"–":a?v.toFixed(2):Math.round(v)+"%"}
+function rRun(sq){const g0=D.next_round,N=6;let h='<div class="card"><h2>Fixture run, next '+N+' GW</h2><p class="note">From your custom 1-5 ratings (Ratings tab). MID/FWD: club expected goals. GK/DEF: clean sheet chance. Green = top third, amber = middle, red = bottom third.</p><div class="tw"><table><tr><th>Player</th>';
+ for(let g=g0;g<g0+N;g++)h+='<th>GW'+g+'</th>';h+='<th>Avg</th></tr>';
+ sq.forEach(p=>{const a=att(p);h+='<tr'+(p.bench?' class="mute"':'')+'>'+prow(p);
+  for(let g=g0;g<g0+N;g++){const x=tk(p.club,g);h+=x?'<td style="background:'+tone(a?x.lf:x.cs,a)+'">'+x.opp+(x.h?" (H) ":" (A) ")+runTxt(a?x.lf:x.cs,a)+'</td>':'<td class="mute">blank</td>'}
+  const v=runVal(p,N);h+='<td style="background:'+tone(v,a)+'"><b>'+runTxt(v,a)+'</b></td></tr>'});
+ return h+'</table></div></div>'}
+
+/* ---------- appeal, ease, projection ---------- */
+let AP={pos:"all",max:15,minApps:4,K:5,w:1.0};
+function oppMult(club,g,isAtt){const f=FXI[g]&&FXI[g][club];if(!f)return null;const o=RAT.custom[f.opp];if(!o)return null;const r=D.ratings;
+ if(isAtt){return(f.home?r.league_home:r.league_away)*mult(f.home?o.dA:o.dH,r.def_scale)}
+ return Math.exp(-(f.home?r.league_away:r.league_home)*mult(f.home?o.aA:o.aH,r.att_scale))}
+const EB={};
+function easeBase(isAtt,n){const k=isAtt+"|"+n;if(EB[k]!=null)return EB[k];let s=0,c=0;Object.keys(RAT.custom).forEach(cl=>{for(let g=D.next_round;g<D.next_round+n;g++){const m=oppMult(cl,g,isAtt);if(m!=null){s+=m;c++}}});return EB[k]=c?s/c:1}
+let ES={};   // ease score 0-10: where this club's run sits between the hardest (0) and easiest (10) run in the league over the window
+function eraw(club,isAtt,n){let s=0,c=0;for(let g=D.next_round;g<D.next_round+n;g++){const m=oppMult(club,g,isAtt);if(m!=null){s+=m;c++}}return c?(s/c)/easeBase(isAtt,n):null}
+function escore(club,isAtt,n){const k=isAtt+"|"+n;if(!ES[k]){const v={};Object.keys(RAT.custom).forEach(c=>v[c]=eraw(c,isAtt,n));const xs=Object.values(v).filter(x=>x!=null),lo=Math.min(...xs),hi=Math.max(...xs);ES[k]={};Object.keys(v).forEach(c=>ES[k][c]=v[c]==null?null:hi>lo?10*(v[c]-lo)/(hi-lo):5)}return ES[k][club]}
+const ecl=s=>s==null?"":s>=8?"e4":s>=6?"e3":s>3?"e2":s>1.5?"e1":"e0";
+let CPA=null;
+function clubPos(){if(CPA)return CPA;const t={};Object.values(P).forEach(p=>{if(!p.apps)return;const k=p.club+"|"+p.pos;(t[k]=t[k]||{s:0,a:0});t[k].s+=p.total_pts;t[k].a+=p.apps});const o={};Object.keys(t).forEach(k=>o[k]=t[k].s/t[k].a);return CPA=o}
+const isOut=p=>p.lineup==="injured"||p.lineup==="suspended";
+let AC={};
+function appeal(p,n){const k=p.id+"|"+n;if(AC[k])return AC[k];const a=att(p);let s=0,c=0,pr=0;
+ const raw=p.apps?p.total_pts/p.apps:null,cpv=clubPos()[p.club+"|"+p.pos];let st=null;if(raw!=null){st=cpv==null?raw:(p.apps*raw+AP.K*cpv)/(p.apps+AP.K)}
+ const pa=isOut(p)?0:Math.min(1,(p.apps||0)/Math.max(1,D.squad_round)),base=easeBase(a,n);
+ for(let g=D.next_round;g<D.next_round+n;g++){const m=oppMult(p.club,g,a);if(m==null)continue;s+=m;c++;if(st!=null)pr+=st*Math.pow(m/base,AP.w)*pa}
+ const e=c?(s/c)/base:null,idx=e==null?null:Math.pow(e,AP.w);
+ return AC[k]={ppg:raw,st,idx,ap:st!=null&&idx!=null?st*idx:null,proj:st!=null?pr:null,games:c,pa,es:escore(p.club,a,n)}}
+function last3(p){const h=(D.ftp||{})[p.id];if(!h||!h.length)return null;const l=h.slice(-3);return l.reduce((s,x)=>s+x[1],0)/l.length}
+let HI=null;   // high appeal = top 20% of its position on Appeal 3 or Appeal 6 (players with min apps, fit)
+function hiAppeal(){if(HI)return HI;HI=new Set();const by={};Object.values(P).filter(p=>p.apps>=AP.minApps&&!isOut(p)).forEach(p=>(by[p.pos]=by[p.pos]||[]).push(p));
+ Object.values(by).forEach(L=>[3,6].forEach(n=>{const v=L.map(p=>appeal(p,n).ap).filter(x=>x!=null).sort((a,b)=>b-a),cut=v[Math.floor(v.length*0.2)];L.forEach(p=>{if(appeal(p,n).ap>=cut)HI.add(p.id)})}));return HI}
+const eCell=n=>({h:"Ease "+n,t:"Fixture run 0-10 (10 = easiest run in the league over the next "+n+" GW)",v:p=>appeal(p,n).es,f:p=>n1(appeal(p,n).es),cls:p=>ecl(appeal(p,n).es)});
+const aCell=n=>({h:"Appeal "+n,t:"Steady rate x Ease (points per appearance for this run)",v:p=>appeal(p,n).ap,f:p=>'<b>'+n1(appeal(p,n).ap)+'</b>'});
+const pCell=n=>({h:"Proj "+n+"GW",t:"Projected FanTeam points over the next "+n+" GW = Steady x fixture ease per game x chance he appears",v:p=>appeal(p,n).proj});
+
+/* ---------- My entries (squad, gaps, pack, differentials) ---------- */
+function rEntries(){
+ const e=me(),sq=squad(e),pk=pack(e),PC=counts(pk),c=D.cash,ids=new Set(SQ[e.fid].map(s=>s[0]));
+ let h=entrySel();
+ h+='<div class="card"><div class="kpis">'+
+ '<div class="kpi"><b>'+e.rank+'</b><span>rank of '+D.entrants+'</span></div>'+
+ '<div class="kpi"><b class="'+(e.score>=c.score?"good":"bad")+'">'+sg(e.score-c.score)+'</b><span>v cash line ('+c.score+')</span></div>'+
+ '<div class="kpi"><b class="'+(e.score>=c.p500?"good":"bad")+'">'+sg(e.score-c.p500)+'</b><span>v 500th ('+c.p500+')</span></div>'+
+ '<div class="kpi"><b class="'+(e.score>=c.p100?"good":"bad")+'">'+sg(e.score-c.p100)+'</b><span>v 100th ('+c.p100+')</span></div>'+
+ '<div class="kpi"><b>'+n1(e.funds)+'m</b><span>bank</span></div>'+
+ '<div class="kpi"><b>'+(e.wc&&e.wc.length?"used":"available")+'</b><span>wildcard GW1-19</span></div></div>'+
+ '<p class="note">Cash line = last paid place (rank '+c.rank+', '+c.paid+' paid). Squad as of GW'+D.squad_round+'; '+pk.length+' pack squads loaded (the '+D.window+' places above).</p></div>';
+ h+='<div class="card"><h2>Squad</h2><p class="note">Sorted by position (GK, DEF, MID, FWD), highest projection first. Click any header to sort. Pack own = % of the '+D.window+' entries just above you holding him. Top-100 EO = effective ownership (XI, captain counts twice).</p>'+
+ stab("sq",[{h:"Player",v:p=>PO[p.pos]*1000-(appeal(p,3).proj||0),f:p=>pname(p,(p.cap==="C"?'<span class="chip">C</span>':p.cap==="V"?'<span class="chip">V</span>':'')+(p.bench?'<span class="chip">bench</span>':'')+(isOut(p)?'<span class="chip bad">'+p.lineup+'</span>':''))},
+  {h:"Price",v:p=>p.price,f:p=>n1(p.price)+(p.prev_price&&p.price!==p.prev_price?(p.price>p.prev_price?' <span class="good">▲</span>':' <span class="bad">▼</span>'):'')},
+  {h:"Form",v:p=>p.form},{h:"Pts",v:p=>p.total_pts},{h:"GW"+D.next_round,v:p=>p.opp,f:fixTxt},pCell(3),aCell(3),eCell(3),
+  {h:"Field own",v:p=>p.owned,f:p=>pct(p.owned)},{h:"Pack own",v:p=>(PC[p.id]||{}).own,f:p=>pct((PC[p.id]||{}).own)},{h:"Top-100 EO",v:p=>D.TOP[p.id]&&D.TOP[p.id].eo,f:p=>pct(D.TOP[p.id]&&D.TOP[p.id].eo)}],
+  sq,{def:{c:0,d:1},tr:p=>p.bench?' class="mute"':''})+
+ '<p class="note">Squad total, next 3 GW: <b>'+n1(sq.filter(p=>!p.bench).reduce((s,p)=>s+(appeal(p,3).proj||0),0))+'</b> pts (starting XI, no captain).</p></div>';
+ h+=rRun(sq.filter(x=>x.id).sort((a,b)=>PO[a.pos]-PO[b.pos]));
+ // gaps
+ h+='<div class="card"><h2>Points gaps, all entries</h2><p class="note">Plus = you are behind (points to catch up). Minus = you are ahead. "Pack top" = the entry '+D.window+' places above you.</p><div class="tw"><table><tr><th>Entry</th><th>Rank</th><th>Pts</th><th>Cash line</th><th>500th</th><th>100th</th><th>Pack top</th><th>Next above</th></tr>'+
+ MY.map(m=>{const pk2=pack(m),t=pk2.length?pk2[0].score-m.score:null,n=pk2.length?pk2[pk2.length-1].score-m.score:null;return '<tr'+(m===e?' class="sel"':'')+'><td>'+m.lab+'</td><td>'+m.rank+'</td><td>'+m.score+'</td>'+gapc(c.score-m.score)+gapc(c.p500-m.score)+gapc(c.p100-m.score)+(t==null?'<td>–</td>':gapc(t))+(n==null?'<td>–</td>':gapc(n))+'</tr>'}).join("")+'</table></div>'+
+ '<p class="note">Rank value of points near '+e.lab+': about '+(places(e.score,10)/10).toFixed(1)+' places per point going up.</p></div>';
+ const ownC={h:"Pack own",v:p=>(PC[p.id]||{}).own,f:p=>pct((PC[p.id]||{}).own)},fo={h:"Field own",v:p=>p.owned,f:p=>pct(p.owned)};
+ const thr=Object.keys(PC).filter(id=>id!=="n"&&!ids.has(+id)&&PC[id].own>=20).map(id=>P[id]).filter(Boolean);
+ h+='<div class="card"><h2>Catch-up list</h2><p class="note">Held by 20%+ of the '+pk.length+' entries above you, not by you. If they score you fall further behind. A risk list, not a buy list.</p>'+
+ stab("cu",[{h:"Player",v:p=>p.name},{h:"Price",v:p=>p.price},{h:"Form",v:p=>p.form},{h:"GW"+D.next_round,v:p=>p.opp,f:fixTxt},pCell(3),aCell(3),{h:"Pack own",v:p=>PC[p.id].own,f:p=>pct(PC[p.id].own),cls:()=>"bad"},{h:"Pack EO",v:p=>PC[p.id].eo,f:p=>pct(PC[p.id].eo)},fo],thr,{def:{c:6,d:-1},empty:"None above 20%."})+'</div>';
+ const dif=squad(e).filter(p=>(PC[p.id]||{own:0}).own<10);
+ h+='<div class="card"><h2>Your differentials v the pack</h2><p class="note">Yours, held by under 10% of the pack. They move you against the pack when they score.</p>'+
+ stab("df",[{h:"Player",v:p=>p.name},{h:"Form",v:p=>p.form},{h:"GW"+D.next_round,v:p=>p.opp,f:fixTxt},pCell(3),aCell(3),Object.assign({},ownC,{cls:()=>"good"}),fo],dif,{def:{c:5,d:1}})+'</div>';
+ const hi=hiAppeal(),pot=Object.values(P).filter(p=>hi.has(p.id)&&!ids.has(p.id)&&(PC[p.id]||{own:0}).own<10&&!isOut(p));
+ h+='<div class="card"><h2>Potential differentials</h2><p class="note">Not in this squad, held by under 10% of the pack, and in the top 20% of his position on Appeal 3 or Appeal 6. If they score, you gain on the pack. Check price and minutes before you act.</p>'+
+ stab("pd",[{h:"Player",v:p=>p.name},{h:"Price",v:p=>p.price},{h:"Form",v:p=>p.form},pCell(3),aCell(3),eCell(3),aCell(6),eCell(6),ownC,fo],pot,{def:{c:4,d:-1},lim:30})+'</div>';
+ const buy={},sell={};pk.forEach(x=>(x.tr||[]).forEach(t=>{if(t[0])buy[t[0]]=(buy[t[0]]||0)+1;if(t[1])sell[t[1]]=(sell[t[1]]||0)+1}));
+ const li=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([id,n])=>{const p=P[id]||{id,name:id,club:""};return '<tr>'+prow(p)+'<td>'+n+'</td></tr>'}).join("")||'<tr><td class="mute">none</td></tr>';
+ h+='<div class="card"><h2>What the pack did in GW'+D.squad_round+'</h2><div class="kpis"><div><b>Bought</b><table>'+li(buy)+'</table></div><div><b>Sold</b><table>'+li(sell)+'</table></div></div></div>';
+ return h}
+
+/* ---------- Exposure + target list ---------- */
+function rExposure(){const e=me(),grp=MY.filter(m=>m.grp===e.grp),cnt={};grp.forEach(m=>SQ[m.fid].forEach(s=>cnt[s[0]]=(cnt[s[0]]||0)+1));
+ const rows=Object.keys(cnt).map(id=>P[id]).filter(Boolean),G=grp.length,lab=LBL[e.grp]||e.grp;
+ const t1={h:"Top-100 own",v:p=>D.TOP[p.id]&&D.TOP[p.id].own,f:p=>pct(D.TOP[p.id]&&D.TOP[p.id].own)},fo={h:"Field own",v:p=>p.owned,f:p=>pct(p.owned)},
+  l3={h:"Last 3",t:"Average FanTeam points over the last 3 rounds stored",v:last3},fm={h:"Form",t:"FanTeam form",v:p=>p.form};
+ let h=entrySel()+'<div class="card"><h2>'+lab+': exposure across all '+G+' entries</h2><p class="note">Held = how many of your '+G+' '+lab+' entries own him. Click any header to sort.</p>'+
+ stab("ex",[{h:"Player",v:p=>p.name},{h:"Price",v:p=>p.price},{h:"Held",v:p=>cnt[p.id],f:p=>cnt[p.id]+'/'+G},fm,l3,aCell(3),pCell(3),aCell(6),pCell(6),t1,fo],rows,{def:{c:2,d:-1}})+'</div>';
+ const hi=hiAppeal(),tg=Object.values(P).filter(p=>hi.has(p.id)&&!cnt[p.id]&&!isOut(p));
+ h+='<div class="card"><h2>Target list</h2><p class="note">In none of your '+lab+' entries, fit, and in the top 20% of his position on Appeal 3 or Appeal 6 (min '+AP.minApps+' apps). Ease 3 / Ease 6: 10 = easiest run in the league.</p>'+
+ stab("tg",[{h:"Player",v:p=>p.name},{h:"Price",v:p=>p.price},fm,l3,aCell(3),eCell(3),pCell(3),aCell(6),eCell(6),pCell(6),t1,fo],tg,{def:{c:4,d:-1},lim:50})+'</div>';return h}
+
+/* ---------- Transfer impact (edge from projections) ---------- */
+function ecat(edge,base){if(edge==null)return'';const r=edge/Math.max(base||0,1);const[c,l]=edge<0?["tN","Negative"]:r>=0.25?["tH","High"]:r>=0.10?["tM","Moderate"]:["tL","Low"];return'<span class="tag '+c+'">'+l+'</span> <span class="mute">'+(r>=0?"+":"")+Math.round(100*r)+'%</span>'}
+function candidates(o,sq){const ids=new Set(sq.map(p=>p.id));return Object.values(P).filter(p=>p.pos===o.pos&&!ids.has(p.id)&&!isOut(p)).sort((a,b)=>(appeal(b,hz).proj||0)-(appeal(a,hz).proj||0))}
+function rImpact(){
+ const e=me(),sq=squad(e),PC=counts(pack(e)),free=FREE;
+ let h=entrySel();
+ h+='<div class="card"><h2>Transfer impact</h2><p class="note">Pick up to 3 swaps. <b>Edge</b> = projected points of the player in minus the player out over the horizon (Proj = Steady x fixture ease x chance he appears). Overwrite it with your own view. <b>Category</b> compares the edge with the outgoing player\'s projection: High = +25% or more, Moderate = +10 to 25%, Low = 0 to 10%, Negative = below 0. Buy lists are sorted by projection.</p>'+
+ '<div class="row">Horizon <select id="hz">'+[1,3,6].map(x=>'<option'+(x===hz?" selected":"")+' value="'+x+'">'+x+' GW</option>').join("")+'</select> Free transfers <input type="number" min="0" max="5" id="fr" value="'+FREE+'" style="width:52px"> <span class="mute">(set it: roll-over not confirmed) · bank '+n1(e.funds)+'m · extra transfers cost '+D.rules.transferPenalty+' pts each</span></div>';
+ let bank=+e.funds||0,edgeSum=0,outSum=0,nT=0,errs=[],clubs={};sq.forEach(p=>clubs[p.club]=(clubs[p.club]||0)+1);const inIds=new Set();
+ T.forEach((t,i)=>{
+  const o=t.out?P[t.out]:null;let c=[];if(o){c=candidates(o,sq);if(t.q)c=c.filter(p=>(p.name+" "+p.first+" "+p.club).toLowerCase().includes(t.q.toLowerCase()))}
+  const n=t.inn?P[t.inn]:null;
+  h+='<div class="tbox"><b>Swap '+(i+1)+'</b><div class="row"><select data-i="'+i+'" class="osel"><option value="">Sell…</option>'+sq.slice().sort((a,b)=>PO[a.pos]-PO[b.pos]).map(p=>'<option value="'+p.id+'"'+(+t.out===p.id?" selected":"")+'>'+(posS[p.pos])+' '+esc(p.name)+' '+p.club+' '+n1(p.price)+' · P'+n1(appeal(p,hz).proj)+'</option>').join("")+'</select>'+
+  (o?' <input data-i="'+i+'" class="qin" id="q'+i+'" placeholder="search buy" value="'+esc(t.q||"")+'"> <select data-i="'+i+'" class="nsel"><option value="">Buy…</option>'+c.slice(0,60).map(p=>'<option value="'+p.id+'"'+(+t.inn===p.id?" selected":"")+'>'+esc(p.name)+' '+p.club+' '+n1(p.price)+' · P'+n1(appeal(p,hz).proj)+'</option>').join("")+'</select>':'')+'</div>';
+  if(o&&n){
+   nT++;bank+= +o.price-+n.price;clubs[o.club]--;clubs[n.club]=(clubs[n.club]||0)+1;
+   if(inIds.has(n.id))errs.push("Swap "+(i+1)+": same player bought twice");inIds.add(n.id);
+   const po=appeal(o,hz).proj||0,pn=appeal(n,hz).proj||0,auto=pn-po,edge=t.edge!=null?t.edge:auto;edgeSum+=edge;outSum+=po;
+   h+='<div class="row">Edge pts <input type="number" step="0.5" data-i="'+i+'" class="ein" value="'+(Math.round(edge*10)/10)+'"> <span class="mute">auto '+sg(auto)+'</span> '+ecat(edge,po)+'</div>'+
+   stab("sw"+i,[{h:"",v:p=>p===n?1:0,f:p=>(p===n?"IN ":"OUT ")+pname(p)},{h:"Price",v:p=>p.price},{h:"Form",v:p=>p.form},{h:"Last 3",v:last3},{h:"GW"+D.next_round,v:p=>p.opp,f:fixTxt},aCell(hz),eCell(hz),pCell(hz),{h:"Pack own",v:p=>(PC[p.id]||{}).own,f:p=>pct((PC[p.id]||{}).own)},{h:"Top-100 EO",v:p=>D.TOP[p.id]&&D.TOP[p.id].eo,f:p=>pct(D.TOP[p.id]&&D.TOP[p.id].eo)},{h:"Lineup",v:p=>p.lineup,f:p=>'<span class="'+(p.lineup==="expected"||p.lineup==="confirmed"?"":"warn")+'">'+(p.lineup||"")+'</span>'}],[o,n],{def:{c:0,d:1}});
+  }else if(o||n)errs.push("Swap "+(i+1)+" is incomplete");
+  h+='</div>'});
+ Object.keys(clubs).forEach(k=>{if(clubs[k]>D.rules.maxPlayersPerTeam)errs.push("More than "+D.rules.maxPlayersPerTeam+" from "+k)});
+ if(bank<-1e-9)errs.push("Over budget by "+(-bank).toFixed(1)+"m");
+ const hits=Math.max(0,nT-free)*D.rules.transferPenalty,net=edgeSum-hits,after=e.score+net;
+ if(nT){const pl=places(e.score,net),c=D.cash,strip=x=>x.replace(/<\/?td[^>]*>/g,"");
+  h+='<div class="res"><b>'+(net>=0?"+":"")+net.toFixed(1)+' pts net</b> over '+hz+' GW ('+sg(edgeSum)+' edge, −'+hits+' for '+Math.max(0,nT-free)+' extra transfer'+(nT-free===1?"":"s")+') '+ecat(net,outSum)+'<br>'+
+  'Rough rank effect: <b>'+(pl>=0?"up ":"down ")+Math.abs(pl)+' places</b> (from '+e.rank+' to about '+Math.max(1,e.rank-pl)+') if the edge lands and everyone else scores level.<br>'+
+  'Bank after: '+bank.toFixed(1)+'m · v cash line: '+strip(gapc(c.score-after))+' · v 500th: '+strip(gapc(c.p500-after))+' · v 100th: '+strip(gapc(c.p100-after))+
+  (errs.length?'<br><span class="bad">'+errs.join(" · ")+'</span>':'<br><span class="good">Valid: budget, club limit, positions.</span>')+'</div>'+
+  '<p class="note">The net category uses net points (after hits) against the total projection of the players going out. A 1-2 point edge over 3 GW is inside the noise of these projections. Places use today\'s points spread and ignore that others also score.</p>'}
+ else h+='<p class="note">Choose a player to sell and one to buy.</p>';
+ return h+'</div>'}
+function bindImpact(){
+ const g=(s,f)=>document.querySelectorAll(s).forEach(f);
+ const fr=document.getElementById("fr");if(fr)fr.onchange=()=>{FREE=Math.max(0,+fr.value||0);render()};const hzs=document.getElementById("hz");if(hzs)hzs.onchange=()=>{hz=+hzs.value;T.forEach(t=>t.edge=null);render()};
+ g(".osel",s=>s.onchange=()=>{const t=T[+s.dataset.i];t.out=s.value?+s.value:null;t.inn=null;t.q="";t.edge=null;render()});
+ g(".nsel",s=>s.onchange=()=>{const t=T[+s.dataset.i];t.inn=s.value?+s.value:null;t.edge=null;render()});
+ g(".qin",s=>s.onchange=()=>{const t=T[+s.dataset.i];t.q=s.value;render();const q=document.getElementById("q"+s.dataset.i);if(q)q.focus()});
+ g(".ein",s=>s.onchange=()=>{T[+s.dataset.i].edge=+s.value;render()})}
+
+/* ---------- Appeal list ---------- */
+function rAppeal(){const e=me(),PC=counts(pack(e)),mine=new Set(SQ[e.fid].map(s=>s[0]));
+ const rows=Object.values(P).filter(p=>p.apps>=AP.minApps&&p.price<=AP.max&&(AP.pos==="all"||p.pos===AP.pos)&&!isOut(p));
+ const o=(v,l,cur)=>'<option value="'+v+'"'+(cur==v?" selected":"")+'>'+l+'</option>';
+ return entrySel()+'<div class="card"><h2>Player appeal</h2><p class="note"><b>Steady</b> = FanTeam points per appearance, pulled toward the club + position average (fewer apps = bigger pull). <b>Ease</b> = fixture run on a 0-10 scale: 0 = hardest run in the league over the window, 10 = easiest. <b>Appeal</b> = Steady x fixture factor. <b>Proj</b> = projected points over the window (also counts blanks and how often he plays). Click any header to sort.</p>'+
+ '<div class="row">Pos <select id="apos">'+o("all","All",AP.pos)+o("goalkeeper","GK",AP.pos)+o("defender","DEF",AP.pos)+o("midfielder","MID",AP.pos)+o("forward","FWD",AP.pos)+'</select> Max price <input type="number" id="amax" step="0.5" value="'+AP.max+'"> Min apps <input type="number" id="aapp" value="'+AP.minApps+'"> Pull strength (apps) <input type="number" id="ak" step="1" min="0" value="'+AP.K+'"> Fixture weight <input type="number" id="aw" step="0.1" min="0" max="2" value="'+AP.w+'"></div>'+
+ stab("ap",[{h:"Player",v:p=>p.name,f:p=>pname(p,mine.has(p.id)?'<span class="chip">yours</span>':'')},{h:"Price",v:p=>p.price},{h:"Apps",v:p=>p.apps,f:p=>p.apps+(p.starts!=null?' <span class="mute">('+p.starts+')</span>':'')},
+  {h:"Pts/app",v:p=>appeal(p,3).ppg},{h:"Steady",v:p=>appeal(p,3).st},{h:"Last 3",t:"Average FanTeam points, last 3 rounds",v:last3},eCell(3),aCell(3),pCell(3),eCell(6),aCell(6),pCell(6),
+  {h:"Pack own",v:p=>(PC[p.id]||{}).own,f:p=>pct((PC[p.id]||{}).own)},{h:"Field own",v:p=>p.owned,f:p=>pct(p.owned)}],rows,{def:{c:7,d:-1},lim:100,tr:p=>mine.has(p.id)?' class="sel"':''})+
+ '<p class="note">Apps (starts). Fixture weight 1.0 = the full rating scale (the GW1-10 test suggested about 0.6; lower it to damp fixtures). Ratings only change the fixture parts, so editing them on the Ratings tab moves this list at once. Highlighted = in the selected entry.</p></div>'}
+function bindAppeal(){const v=id=>document.getElementById(id);const on=(id,f)=>{const x=v(id);if(x)x.onchange=()=>{f(x.value);invalidate();keep()}};
+ on("apos",x=>AP.pos=x);on("amax",x=>AP.max=+x);on("aapp",x=>AP.minApps=+x);on("ak",x=>AP.K=+x);on("aw",x=>AP.w=+x)}
+
+/* ---------- Player summary ---------- */
+function rPlayer(){const L=Object.values(P).sort((a,b)=>a.name.localeCompare(b.name)),lab=p=>p.name+" ("+p.club+" "+posS[p.pos]+")";
+ let h='<div class="card"><div class="row"><input id="pq" list="pnames" placeholder="Type a player name" style="flex:1;min-width:200px"><datalist id="pnames">'+L.map(p=>'<option value="'+esc(lab(p))+'">').join("")+'</datalist></div><p class="note">Or tap any player name in the other tabs.</p></div>';
+ const p=P[PID];if(!p)return h+'<div class="card mute">No player chosen.</div>';
+ const x=(D.px||{})[p.id],h3=(D.ftp||{})[p.id]||[],a3=appeal(p,3),a6=appeal(p,6),hold=MY.filter(m=>SQ[m.fid].some(s=>s[0]===p.id)).map(m=>m.lab);
+ const PC=counts(pack(me()));
+ h+='<div class="card"><h2>'+esc((p.first?p.first+" ":"")+p.name)+' <span class="mute">'+p.club+' · '+posS[p.pos]+' · '+n1(p.price)+'m</span></h2><p class="note">Lineup: <b class="'+(isOut(p)?"bad":"")+'">'+(p.lineup||"–")+'</b> · next: '+fixTxt(p)+' · field own '+pct(p.owned)+' · top-100 own '+pct(D.TOP[p.id]&&D.TOP[p.id].own)+' · pack own ('+me().lab+') '+pct((PC[p.id]||{}).own)+'<br>In your entries: '+(hold.length?hold.join(", "):"none")+'</p>'+
+ '<h3>Season</h3><div class="kpis">'+
+ '<div class="kpi"><b>'+(p.apps||0)+' <span class="mute" style="font-size:12px">('+(p.starts||0)+')</span></b><span>apps (starts)</span></div>'+
+ '<div class="kpi"><b>'+(x?x.g:"–")+'</b><span>goals</span></div><div class="kpi"><b>'+(x?x.a:"–")+'</b><span>assists</span></div>'+
+ '<div class="kpi"><b>'+(x?n2(x.xg):"–")+'</b><span>xG (expected goals)</span></div><div class="kpi"><b>'+(x?n2(x.xa):"–")+'</b><span>xA (expected assists)</span></div>'+
+ '<div class="kpi"><b>'+(p.mins||0)+'</b><span>minutes</span></div>'+
+ '<div class="kpi"><b>'+n1(p.total_pts)+'</b><span>FanTeam pts total</span></div><div class="kpi"><b>'+n1(a3.ppg)+'</b><span>FanTeam pts / app</span></div>'+
+ '<div class="kpi"><b>'+n1(p.form)+'</b><span>FanTeam form</span></div><div class="kpi"><b>'+n1(last3(p))+'</b><span>avg pts, last 3 rounds</span></div></div>'+
+ (x?'':'<p class="note warn">No FPL match for this name: goals, assists, xG and xA are not shown (not guessed).</p>')+
+ (x&&x.mins?'<p class="note">Per 90: xG '+n2(90*x.xg/x.mins)+' · xA '+n2(90*x.xa/x.mins)+'. Goals, assists, xG and xA come from FPL data; points are FanTeam\'s.</p>':'');
+ h+='<h3>Last 3 games</h3><div class="tw"><table><tr><th>GW</th><th>Opp</th><th>Mins</th><th>G</th><th>A</th><th>xG</th><th>xA</th><th>FanTeam pts</th></tr>'+
+ (x&&x.l3.length?x.l3.slice().reverse().map(r=>{const f=h3.find(q=>q[0]===r[0]);return '<tr><td>'+r[0]+'</td><td>'+r[1]+(r[2]?" (H)":" (A)")+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td><td>'+r[5]+'</td><td>'+n2(r[6])+'</td><td>'+n2(r[7])+'</td><td>'+(f?n1(f[1]):'<span class="mute">not stored</span>')+'</td></tr>'}).join(""):'<tr><td colspan="8" class="mute">No match data.</td></tr>')+'</table></div>'+
+ '<p class="note">FanTeam points per round are stored from GW'+(Object.values(D.ftp||{})[0]||[[ "?"]])[0][0]+' on (one value per season pull).</p>';
+ h+='<h3>Appeal and fixtures</h3><div class="kpis">'+
+ '<div class="kpi"><b>'+n1(a3.st)+'</b><span>steady rate (pts / app)</span></div>'+
+ '<div class="kpi"><b class="'+ecl(a3.es)+'">'+n1(a3.es)+'</b><span>ease, next 3 (0-10)</span></div><div class="kpi"><b>'+n1(a3.ap)+'</b><span>appeal 3</span></div><div class="kpi"><b>'+n1(a3.proj)+'</b><span>proj pts, 3 GW</span></div>'+
+ '<div class="kpi"><b class="'+ecl(a6.es)+'">'+n1(a6.es)+'</b><span>ease, next 6 (0-10)</span></div><div class="kpi"><b>'+n1(a6.ap)+'</b><span>appeal 6</span></div><div class="kpi"><b>'+n1(a6.proj)+'</b><span>proj pts, 6 GW</span></div>'+
+ '<div class="kpi"><b>'+Math.round(100*a3.pa)+'%</b><span>chance he appears (apps / GWs'+(isOut(p)?", out now":"")+')</span></div></div>';
+ const a=att(p),base=easeBase(a,6);h+='<div class="tw"><table><tr><th>GW</th><th>Opp</th><th>'+(a?"Club xG":"CS chance")+'</th><th>Game factor</th></tr>';
+ for(let g=D.next_round;g<D.next_round+6;g++){const t=tk(p.club,g),m=oppMult(p.club,g,a);h+=t?'<tr><td>'+g+'</td><td>'+t.opp+(t.h?" (H)":" (A)")+'</td><td style="background:'+tone(a?t.lf:t.cs,a)+'">'+runTxt(a?t.lf:t.cs,a)+'</td><td>'+n2(Math.pow(m/base,AP.w))+'</td></tr>':'<tr><td>'+g+'</td><td class="mute" colspan="3">blank</td></tr>'}
+ return h+'</table></div><p class="note">Game factor = how much this fixture lifts (above 1) or cuts (below 1) his expected points v an average fixture.</p></div>'}
+function bindPlayer(){const q=document.getElementById("pq");if(!q)return;q.onchange=()=>{const v=q.value.trim().toLowerCase(),p=Object.values(P).find(p=>(p.name+" ("+p.club+" "+posS[p.pos]+")").toLowerCase()===v)||Object.values(P).find(p=>p.name.toLowerCase().startsWith(v));if(p){PID=p.id;keep()}}}
+
+/* ---------- Ratings (custom only) ---------- */
+function rRatings(){const g0=D.next_round,N=6,cl=Object.keys(RAT.custom).sort(),r=D.ratings,st=r.stats_ha||{};
+ const sel=(c,f)=>'<select data-c="'+c+'" data-f="'+f+'" class="rsel">'+[1,1.5,2,2.5,3,3.5,4,4.5,5].map(v=>'<option'+(RAT.custom[c][f]===v?" selected":"")+' value="'+v+'">'+v+'</option>').join("")+'</select>';
+ const s=(c,sd,k)=>{const x=(st[c]||{})[sd];return x?x[k]:"–"};
+ let h='<div class="card"><h2>Ratings</h2><p class="note">One set drives everything (Fixture run, Appeal, Ease, Proj, Transfer impact): your custom 1-5 ratings. Attack: higher = scores more. Defence: LOWER = tighter. A change applies at once in every tab and is kept on this device straight away.</p>'+
+ '<div class="row"><button id="svall"><b>Save</b></button> <button id="rscal">Reset to calibrated</button></div><p class="note">'+esc(SVMSG)+'</p><p class="note">Save writes to this device, the page store (in the Claude app) and the repo (data/ratings/custom.json, needs the insite EPL token on this device). A repo save is what every device and the next site build use.</p></div>';
+ h+='<div class="card"><h2>Edit ratings</h2><div class="tw"><table><tr><th rowspan="2">Club</th><th colspan="5" style="text-align:center">Home</th><th colspan="5" style="text-align:center">Away</th><th colspan="4" style="text-align:center">Ratings</th><th rowspan="2">Calib</th></tr><tr><th>P</th><th>GF</th><th>xGF</th><th>GA</th><th>xGA</th><th>P</th><th>GF</th><th>xGF</th><th>GA</th><th>xGA</th><th>att H</th><th>att A</th><th>def H</th><th>def A</th></tr>'+
+ cl.map(c=>{const k=r.calib[c];return '<tr><td>'+c+'</td>'+["h","a"].map(sd=>["n","gf","xgf","ga","xga"].map(f=>'<td>'+s(c,sd,f)+'</td>').join("")).join("")+'<td>'+sel(c,"aH")+'</td><td>'+sel(c,"aA")+'</td><td>'+sel(c,"dH")+'</td><td>'+sel(c,"dA")+'</td><td class="mute">'+[k.aH,k.aA,k.dH,k.dA].join(" ")+'</td></tr>'}).join("")+'</table></div><p class="note">P = games played. GF/GA = goals for/against; xGF/xGA = expected goals for/against (FPL data, GW1-'+(r.stats_gw||"?")+'), split home and away. Calib = the calibrated set (att H, att A, def H, def A; fitted on GW1-10 xG).</p></div>';
+ const ticker=(a)=>'<div class="tw"><table><tr><th>Club</th>'+Array.from({length:N},(_,i)=>'<th>GW'+(g0+i)+'</th>').join("")+'<th>Avg</th></tr>'+cl.map(c=>{let s=0,n=0;const tds=Array.from({length:N},(_,i)=>{const x=tk(c,g0+i);if(!x)return'<td class="mute">–</td>';const v=a?x.lf:x.cs;s+=v;n++;return'<td style="background:'+tone(v,a)+'">'+x.opp+(x.h?"(H) ":"(A) ")+runTxt(v,a)+'</td>'}).join("");return'<tr><td>'+c+'</td>'+tds+'<td style="background:'+tone(n?s/n:null,a)+'"><b>'+runTxt(n?s/n:null,a)+'</b></td></tr>'}).join("")+'</table></div>';
+ return h+'<div class="card"><h2>Attack ticker (club expected goals)</h2>'+ticker(true)+'</div><div class="card"><h2>Defence ticker (clean sheet chance)</h2>'+ticker(false)+'</div>'}
+function bindRatings(){document.querySelectorAll(".rsel").forEach(s=>s.onchange=()=>{RAT.custom[s.dataset.c][s.dataset.f]=+s.value;SVMSG=saveLocal()?"Changed: kept on this device. Press Save to store it everywhere.":"Changed (this browser blocks local storage: press Save).";invalidate();keep()});
+ const rs=document.getElementById("rscal");if(rs)rs.onclick=()=>{if(!confirmReset())return;RAT.custom=clean(D.ratings.calib);saveLocal();SVMSG="Reset to calibrated (this device). Press Save to store it everywhere.";invalidate();keep()};
+ const sv=document.getElementById("svall");if(sv)sv.onclick=()=>saveAll(sv)}
+let RSTEP=0;function confirmReset(){const b=document.getElementById("rscal");if(RSTEP===0){RSTEP=1;b.textContent="Tap again to reset";setTimeout(()=>{RSTEP=0;if(b)b.textContent="Reset to calibrated"},4000);return false}RSTEP=0;return true}
+
+/* ---------- Top 100, fixtures, instructions ---------- */
+function rTop(){
+ const t=Object.values(P).filter(p=>D.TOP[p.id]&&D.TOP[p.id].own>0),x=p=>D.TOP[p.id];
+ return '<div class="card"><h2>What the top 100 hold</h2><p class="note">GW'+D.squad_round+' squads. Gap = top-100 own minus field own. Click any header to sort.</p>'+
+ stab("top",[{h:"Player",v:p=>p.name},{h:"Price",v:p=>p.price},{h:"Top-100 own",v:p=>x(p).own,f:p=>pct(x(p).own)},{h:"EO",v:p=>x(p).eo,f:p=>pct(x(p).eo)},{h:"Capt",v:p=>x(p).cap,f:p=>pct(x(p).cap)},{h:"Field own",v:p=>p.owned,f:p=>pct(p.owned)},
+  {h:"Gap",v:p=>x(p).own-p.owned,f:p=>sg(x(p).own-p.owned),cls:p=>{const g=x(p).own-p.owned;return g>15?"good":g<-15?"bad":""}},{h:"Form",v:p=>p.form},aCell(3),pCell(3)],t,{def:{c:3,d:-1},lim:60})+'</div>'+
+ '<div class="card"><h2>Leaderboard</h2>'+stab("lb",[{h:"Rank",v:r=>r.rank,f:r=>r.rank},{h:"Entry",v:r=>r.name,f:r=>esc(r.name)},{h:"Pts",v:r=>r.score}],D.standings_top,{def:{c:0,d:1}})+'</div>'}
+function rFix(){const f=D.fixtures.slice().sort((a,b)=>a.kickoff<b.kickoff?-1:1);
+ return '<div class="card"><h2>GW'+D.next_round+' fixtures</h2><p class="note">xG is FanTeam\'s expected goals. CS = clean sheet chance = e^(−opponent xG).</p><div class="tw"><table><tr><th>Match</th><th>Kick-off (UTC)</th><th>xG</th><th>CS home</th><th>CS away</th><th>1 / X / 2</th></tr>'+
+ f.map(x=>'<tr><td>'+x.home+' v '+x.away+'</td><td>'+x.kickoff.slice(5,16).replace("T"," ")+'</td><td>'+n1(x.xg_home)+' – '+n1(x.xg_away)+'</td><td>'+Math.round(100*Math.exp(-x.xg_away))+'%</td><td>'+Math.round(100*Math.exp(-x.xg_home))+'%</td><td>'+x.odds_home+' / '+x.odds_draw+' / '+x.odds_away+'</td></tr>').join("")+'</table></div></div>'}
+function rHelp(){return '<div class="card"><h2>How to use it</h2><ul class="help">'+
+ '<li><b>Pick an entry</b> at the top of a tab. Everything about "the pack" is relative to that entry.</li>'+
+ '<li><b>My entries:</b> rank and gaps, the squad (by position, with projected points for the next 3 GW), the fixture run, gaps for all entries, the catch-up list (pack players you lack), your differentials, and potential differentials (high appeal, low pack ownership).</li>'+
+ '<li><b>Exposure:</b> how many of your Xibs (or Matt) entries hold each player, plus the target list: high-appeal players none of your entries hold.</li>'+
+ '<li><b>Transfer impact:</b> sell a player, pick a buy (list sorted by projection), see the edge, its category, hits, budget and club checks, and a rough rank effect. Overwrite the edge if you know better.</li>'+
+ '<li><b>Appeal:</b> the whole pool ranked. Filter by position, price, apps. Tap any header to sort.</li>'+
+ '<li><b>Player:</b> tap any player name anywhere, or type a name. Season stats, last 3 games, appeal, ease and the next 6 fixtures.</li>'+
+ '<li><b>Ratings:</b> set the 1-5 attack / defence ratings. They drive every fixture number. Edits apply at once; press <b>Save</b> to keep them on every device.</li>'+
+ '<li><b>Top 100</b> and <b>Fixtures:</b> what the leaders own; this week\'s FanTeam odds.</li></ul></div>'+
+ '<div class="card"><h2>Definitions</h2><dl class="help">'+
+ '<dt>Pack</dt><dd>The '+D.window+' entries ranked just above the selected entry. Pack own = % of them holding a player.</dd>'+
+ '<dt>EO (effective ownership)</dt><dd>Share holding him in the XI, with the captain counted twice. Above 100% is possible.</dd>'+
+ '<dt>Cash line</dt><dd>The score of the last paid place today. It moves every week.</dd>'+
+ '<dt>Steady rate</dt><dd>FanTeam points per appearance, pulled toward the average for his club and position. With few appearances the pull is strong (Pull strength = how many average appearances are mixed in).</dd>'+
+ '<dt>Game factor</dt><dd>How much one fixture lifts or cuts expected points v an average fixture. GK/DEF: from the opponent\'s attack rating (clean sheet chance). MID/FWD: from the opponent\'s defence rating. Home/away ratings apply. Fixture weight 1.0 = full rating scale; lower damps it.</dd>'+
+ '<dt>Ease (0-10)</dt><dd>The run over the next 3 or 6 GW, scaled across the league: 0 = the hardest run any club has, 10 = the easiest. Green 6+, red 3 or less.</dd>'+
+ '<dt>Appeal</dt><dd>Steady rate x the average fixture factor over the window. Points per appearance for this run.</dd>'+
+ '<dt>Proj (projected points)</dt><dd>Sum over the window of Steady x game factor x chance he appears (appearances / GWs played; 0 if injured or suspended). Blanks count as 0. No captain, no bonus for doubles beyond the games listed.</dd>'+
+ '<dt>Edge and category</dt><dd>Edge = Proj in minus Proj out over the horizon. Category = edge as a share of the outgoing player\'s Proj: High 25%+, Moderate 10-25%, Low 0-10%, Negative below 0.</dd>'+
+ '<dt>High appeal</dt><dd>Top 20% of his position on Appeal 3 or Appeal 6 (min apps applies, injured / suspended excluded).</dd>'+
+ '<dt>Last 3</dt><dd>Average FanTeam points over the last 3 rounds we stored (one per season pull). Form = FanTeam\'s own figure.</dd></dl></div>'+
+ '<div class="card"><h2>What this is, and what it is not</h2><ul class="help">'+
+ '<li><b>Source:</b> FanTeam public API via the <code>season_pull</code> Action (ryanxib/epl.dfs); goals, assists, xG, xA from the FPL API. Entries: '+D.groups.map(g=>(LBL[g]||g)+" "+MY.filter(m=>m.grp===g).length).join(", ")+'. Squads loaded: '+E.length+'.</li>'+
+ '<li>Squads are the last finished round (GW'+D.squad_round+'). The current round is hidden until its deadline.</li>'+
+ '<li><b>Projections rank players; they are not forecasts.</b> Not yet tested out of sample. A gap of 1-2 points over 3 GW is noise.</li>'+
+ '<li><b>Not confirmed:</b> sell-price rule (planner uses today\'s price), free-transfer roll-over, "transfer surplus 37".</li></ul></div>'}
+function render(){const a=document.getElementById("app");
+ a.innerHTML=({entries:rEntries,exposure:rExposure,impact:rImpact,ratings:rRatings,appeal:rAppeal,player:rPlayer,top:rTop,fixtures:rFix,help:rHelp})[tab]();
+ bindSel();bindSort();bindPl();if(tab==="impact")bindImpact();if(tab==="ratings")bindRatings();if(tab==="appeal")bindAppeal();if(tab==="player")bindPlayer()}
+load();
+</script>
+</body>
+</html>
